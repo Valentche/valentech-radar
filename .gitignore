@@ -1,0 +1,16 @@
+# Dependências (caso adicione pacotes futuros)
+node_modules/
+
+# Banco de dados local SQLite e sons gerados automaticamente em runtime
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/sounds/
+
+# Arquivos de ambiente e sistema operacional
+.env
+.env.*
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.log

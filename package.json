@@ -1,0 +1,12 @@
+{
+  "name": "valentech-radar",
+  "version": "1.0.0",
+  "description": "Valentech Radar — Monitor local de preços de Placas de Vídeo, Memória RAM e Hardware (KaBuM!, Amazon, Pichau, Terabyteshop e Mercado Livre) com alertas nativos no Windows e som.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.mjs"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

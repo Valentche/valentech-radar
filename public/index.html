@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Valentech Radar — Monitor de Preços (GPU, RAM &amp; Hardware)</title>
+  <link rel="icon" type="image/png" href="/icons/icon-48.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-group">
+        <img src="/icons/icon-48.png" alt="" width="36" height="36" class="brand-logo">
+        <div>
+          <h1 class="app-title">Valentech Radar</h1>
+          <p class="app-subtitle">Monitoramento PIX vs. Cartão • KaBuM!, Amazon, Pichau, Terabyte &amp; Mercado Livre</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="extStatusPill" class="status-pill" title="Status da Extensão Companion para Pichau, Terabyte e Mercado Livre">
+          🧩 Extensão: Aguardando
+        </span>
+        <span id="cycleStatusPill" class="status-pill">
+          ⏱️ Próxima checagem: --:--
+        </span>
+        <button id="testAlertBtn" type="button" class="btn btn-ghost" title="Dispara uma notificação real do Windows com som para testar o volume">
+          🔔 Testar Alerta + Som
+        </button>
+        <button id="checkAllBtn" type="button" class="btn btn-primary">
+          🔄 Checar Agora
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Banner de promoção ao vivo -->
+    <div id="livePromoBanner" class="promo-banner" hidden>
+      <div class="promo-banner-text">
+        <strong id="livePromoTitle">🔥 Promoção detectada!</strong>
+        <span id="livePromoBody"></span>
+      </div>
+      <div class="promo-banner-actions">
+        <a id="livePromoLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-accent">🛒 Ir para Oferta</a>
+        <button id="dismissPromoBtn" type="button" class="btn btn-ghost">Fechar</button>
+      </div>
+    </div>
+
+    <!-- Resumo KPIs -->
+    <section class="kpi-grid" aria-label="Resumo do monitoramento">
+      <div class="kpi-card">
+        <span class="kpi-label">Peças Monitoradas (Links)</span>
+        <strong id="kpiItemsCount" class="kpi-value">0</strong>
+        <span class="kpi-foot">Acompanhamento individual + gráfico</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Radares de Modelo</span>
+        <strong id="kpiRadarsCount" class="kpi-value">0</strong>
+        <span class="kpi-foot">Varredura automática por termo</span>
+      </div>
+      <div class="kpi-card kpi-highlight">
+        <span class="kpi-label">Ofertas na Meta Agora 🎯</span>
+        <strong id="kpiTargetsHit" class="kpi-value">0</strong>
+        <span class="kpi-foot">Peças ou radares no preço-alvo</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Alertas Disparados</span>
+        <strong id="kpiAlertsCount" class="kpi-value">0</strong>
+        <span class="kpi-foot">Notificações Windows + Som</span>
+      </div>
+    </section>
+
+    <!-- Navegação de Abas -->
+    <div class="tabs-bar" role="tablist" aria-label="Seções do monitor">
+      <button type="button" role="tab" id="tabBtnItems" class="tab-btn active" aria-selected="true" aria-controls="panelItems" data-tab="items">
+        🎯 Peças Monitoradas <span id="badgeItems" class="tab-count">0</span>
+      </button>
+      <button type="button" role="tab" id="tabBtnRadars" class="tab-btn" aria-selected="false" aria-controls="panelRadars" data-tab="radars">
+        📡 Radar de Modelos (Busca Auto) <span id="badgeRadars" class="tab-count">0</span>
+      </button>
+      <button type="button" role="tab" id="tabBtnAlerts" class="tab-btn" aria-selected="false" aria-controls="panelAlerts" data-tab="alerts">
+        🔔 Histórico de Alertas <span id="badgeAlerts" class="tab-count">0</span>
+      </button>
+      <button type="button" role="tab" id="tabBtnSettings" class="tab-btn" aria-selected="false" aria-controls="panelSettings" data-tab="settings">
+        🧩 Extensão 5 Lojas &amp; Ajustes
+      </button>
+    </div>
+
+    <!-- ABA 1: PEÇAS MONITORADAS (LINKS) -->
+    <section id="panelItems" role="tabpanel" aria-labelledby="tabBtnItems" class="tab-panel">
+      <div class="section-toolbar">
+        <div class="filter-group">
+          <button type="button" class="chip active" data-cat-filter="all">Todas</button>
+          <button type="button" class="chip" data-cat-filter="gpu">🎮 Placas de Vídeo</button>
+          <button type="button" class="chip" data-cat-filter="ram">⚡ Memória RAM</button>
+          <button type="button" class="chip" data-cat-filter="cpu">🧠 Processadores</button>
+          <button type="button" class="chip" data-cat-filter="ssd">💾 SSD / NVMe</button>
+          <button type="button" class="chip" data-cat-filter="mobo">🔌 Placa-Mãe / Fonte</button>
+        </div>
+
+        <div class="toolbar-right">
+          <input id="searchItemsInput" type="search" class="search-input" placeholder="Filtrar peças..." aria-label="Filtrar peças monitoradas">
+          <button id="openAddItemBtn" type="button" class="btn btn-accent">+ Adicionar Link de Peça</button>
+        </div>
+      </div>
+
+      <div id="itemsGrid" class="cards-grid"></div>
+    </section>
+
+    <!-- ABA 2: RADAR DE MODELOS (BUSCA AUTOMÁTICA) -->
+    <section id="panelRadars" role="tabpanel" aria-labelledby="tabBtnRadars" class="tab-panel" hidden>
+      <div class="section-toolbar">
+        <div class="quick-presets">
+          <span class="preset-label">Adicionar rápido:</span>
+          <button type="button" class="chip chip-action" data-preset-query="RX 7600" data-preset-cat="gpu">+ RX 7600</button>
+          <button type="button" class="chip chip-action" data-preset-query="RTX 4060" data-preset-cat="gpu">+ RTX 4060</button>
+          <button type="button" class="chip chip-action" data-preset-query="RX 6600" data-preset-cat="gpu">+ RX 6600</button>
+          <button type="button" class="chip chip-action" data-preset-query="16GB DDR5" data-preset-cat="ram" data-preset-exclude="notebook, so-dimm, sodimm, laptop">+ 16GB DDR5 (Desktop)</button>
+          <button type="button" class="chip chip-action" data-preset-query="16GB DDR4 3200" data-preset-cat="ram" data-preset-exclude="notebook, so-dimm, sodimm, laptop">+ 16GB DDR4 3200</button>
+          <button type="button" class="chip chip-action" data-preset-query="SSD NVMe 1TB" data-preset-cat="ssd">+ SSD NVMe 1TB</button>
+        </div>
+
+        <button id="openAddRadarBtn" type="button" class="btn btn-accent">+ Novo Radar de Modelo</button>
+      </div>
+
+      <div id="radarsContainer" class="radars-stack"></div>
+    </section>
+
+    <!-- ABA 3: HISTÓRICO DE ALERTAS -->
+    <section id="panelAlerts" role="tabpanel" aria-labelledby="tabBtnAlerts" class="tab-panel" hidden>
+      <div class="section-toolbar">
+        <p class="muted-note">Todos os alertas disparados no Windows (metas batidas, quedas de preço e voltas ao estoque) ficam salvos aqui.</p>
+        <button id="clearAlertsBtn" type="button" class="btn btn-ghost">🗑️ Limpar Histórico</button>
+      </div>
+      <div id="alertsList" class="alerts-list"></div>
+    </section>
+
+    <!-- ABA 4: EXTENSÃO 5 LOJAS & CONFIGURAÇÕES -->
+    <section id="panelSettings" role="tabpanel" aria-labelledby="tabBtnSettings" class="tab-panel" hidden>
+      <div class="settings-grid">
+        <div class="settings-card">
+          <h2>⚙️ Configurações de Monitoramento &amp; Som</h2>
+          <form id="settingsForm" class="stack-form">
+            <div class="field">
+              <label for="intervalInput">Intervalo automático de verificação (minutos)</label>
+              <span id="interval-hint" class="hint">Recomendado: entre 5 e 15 minutos para não sobrecarregar as lojas.</span>
+              <input
+                id="intervalInput"
+                name="checkIntervalMinutes"
+                type="number"
+                min="2"
+                max="360"
+                required
+                aria-describedby="interval-hint"
+                data-error="interval-error"
+              >
+              <div id="interval-error" class="error-msg">
+                <span role="img" aria-label="Erro">❌</span> Informe um intervalo válido entre 2 e 360 minutos.
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="soundModeSelect">Alarme Sonoro no PC</label>
+              <select id="soundModeSelect" name="soundMode">
+                <option value="all">Tocar som em qualquer queda relevante e meta batida (Recomendado)</option>
+                <option value="target_only">Tocar som SOMENTE quando bater minha Meta de Preço</option>
+                <option value="mute">Silencioso (apenas notificação visual)</option>
+              </select>
+            </div>
+
+            <label class="checkbox-field" for="toastEnabledCheck">
+              <input id="toastEnabledCheck" type="checkbox" class="visually-hidden-fallback" checked>
+              <span>Exibir Notificação Nativa do Windows (com botão direto "Comprar / Ver Oferta")</span>
+            </label>
+
+            <label class="checkbox-field" for="autoOpenDealCheck">
+              <input id="autoOpenDealCheck" type="checkbox" class="visually-hidden-fallback">
+              <span>Abrir automaticamente a aba da oferta no navegador quando bater minha Meta PIX (Modo Sniper ⚡)</span>
+            </label>
+
+            <div class="form-actions-inline">
+              <button type="submit" class="btn btn-primary">💾 Salvar Configurações</button>
+              <button id="testUrgentSoundBtn" type="button" class="btn btn-ghost">🔊 Ouvir Som de Meta Batida</button>
+              <button id="testDropSoundBtn" type="button" class="btn btn-ghost">🔉 Ouvir Som de Queda</button>
+            </div>
+            <p id="settingsSavedMsg" class="save-feedback" aria-live="polite"></p>
+          </form>
+        </div>
+
+        <div class="settings-card">
+          <h2>🧩 Ativar Extensão das 5 Lojas (Pichau, Terabyte e Mercado Livre)</h2>
+          <p class="card-lead">
+            <strong>KaBuM!</strong> e <strong>Amazon Brasil</strong> já funcionam 100% direto em segundo plano.
+            Já a <strong>Pichau</strong>, <strong>Terabyteshop</strong> e <strong>Mercado Livre</strong> bloqueiam consultas fora do navegador com proteção anti-bot.
+          </p>
+          <p class="card-lead">
+            Para monitorar essas 3 lojas sem burlar nenhuma segurança e ainda ganhar o botão <strong>"⚡ Monitorar Peça"</strong> dentro das páginas das 5 lojas, instale a extensão local inclusa em 15 segundos:
+          </p>
+
+          <ol class="steps-list">
+            <li>
+              Clique em Copiar caminho da pasta abaixo:
+              <div class="copy-box">
+                <code id="extPathCode">Carregando caminho...</code>
+                <button id="copyExtPathBtn" type="button" class="btn btn-accent btn-sm">📋 Copiar Caminho</button>
+              </div>
+            </li>
+            <li>No Chrome, Edge ou Brave, abra <code>chrome://extensions</code> (ou <code>edge://extensions</code>) e ative a chave <strong>Modo do desenvolvedor</strong> no canto superior.</li>
+            <li>Clique em <strong>Carregar sem compactação</strong> (<em>Load unpacked</em>) e cole o caminho copiado acima. Pronto!</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL 1: ADICIONAR / EDITAR LINK DE PEÇA (Nativo <dialog closedby="any">) -->
+  <dialog id="itemDialog" closedby="any" aria-labelledby="itemDialogTitle">
+    <div class="dialog-header">
+      <h1 id="itemDialogTitle" class="dialog-title">Monitorar Peça por Link</h1>
+      <button type="button" class="icon-close-btn" data-close-dialog="itemDialog" aria-label="Fechar janela">✕</button>
+    </div>
+
+    <form id="itemForm" class="stack-form">
+      <input type="hidden" id="itemEditId" value="">
+
+      <div class="field">
+        <label for="itemUrlInput">Link do Produto (KaBuM!, Amazon, Pichau, Terabyte, Mercado Livre...)</label>
+        <span id="item-url-hint" class="hint">Formato: cole a URL completa começando com https://</span>
+        <input
+          id="itemUrlInput"
+          type="url"
+          required
+          autofocus
+          placeholder="https://www.kabum.com.br/produto/..."
+          aria-describedby="item-url-hint"
+          data-error="item-url-error"
+        >
+        <div id="item-url-error" class="error-msg">
+          <span role="img" aria-label="Erro">❌</span> Cole um link válido começando com https:// (ex: https://www.kabum.com.br/produto/...).
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="itemTitleInput">Apelido / Nome da Peça (opcional — preenchido automaticamente)</label>
+        <input id="itemTitleInput" type="text" placeholder="Ex: RX 7600 ASRock Challenger 8GB">
+      </div>
+
+      <div class="form-row-2">
+        <div class="field">
+          <label for="itemCategorySelect">Categoria</label>
+          <select id="itemCategorySelect">
+            <option value="gpu">Placa de Vídeo (GPU)</option>
+            <option value="ram">Memória RAM</option>
+            <option value="cpu">Processador (CPU)</option>
+            <option value="ssd">SSD / Armazenamento</option>
+            <option value="mobo">Placa-Mãe</option>
+            <option value="psu">Fonte</option>
+            <option value="outros">Outro Hardware</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="itemTargetInput">Preço-Alvo no PIX (R$)</label>
+          <span id="item-target-hint" class="hint">Dispara alarme urgente se chegar nesse valor</span>
+          <input
+            id="itemTargetInput"
+            type="number"
+            min="1"
+            step="0.01"
+            placeholder="Ex: 1850"
+            aria-describedby="item-target-hint"
+            data-error="item-target-error"
+          >
+          <div id="item-target-error" class="error-msg">
+            <span role="img" aria-label="Erro">❌</span> Informe um valor em reais maior que zero (ou deixe em branco).
+          </div>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <label class="checkbox-field" for="itemAnyDropCheck">
+          <input id="itemAnyDropCheck" type="checkbox" class="visually-hidden-fallback" checked>
+          <span>Avisar também em qualquer queda de preço</span>
+        </label>
+
+        <div class="field">
+          <label for="itemMinDropInput">Queda mínima para avisar (%)</label>
+          <input id="itemMinDropInput" type="number" min="0.5" max="80" step="0.5" value="3">
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" data-close-dialog="itemDialog">Cancelar</button>
+        <button id="itemSubmitBtn" type="submit" class="btn btn-accent">⚡ Salvar e Verificar Preço</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL 2: NOVO / EDITAR RADAR DE MODELO -->
+  <dialog id="radarDialog" closedby="any" aria-labelledby="radarDialogTitle">
+    <div class="dialog-header">
+      <h1 id="radarDialogTitle" class="dialog-title">Radar Automático por Modelo</h1>
+      <button type="button" class="icon-close-btn" data-close-dialog="radarDialog" aria-label="Fechar janela">✕</button>
+    </div>
+
+    <form id="radarForm" class="stack-form">
+      <input type="hidden" id="radarEditId" value="">
+
+      <div class="field">
+        <label for="radarQueryInput">Modelo ou Peça que você procura</label>
+        <span id="radar-query-hint" class="hint">Exemplos: RX 7600, RTX 4060 Ti, 16GB DDR5 6000, Ryzen 7 5700X3D</span>
+        <input
+          id="radarQueryInput"
+          type="text"
+          required
+          minlength="2"
+          autofocus
+          placeholder="Ex: RX 7600"
+          aria-describedby="radar-query-hint"
+          data-error="radar-query-error"
+        >
+        <div id="radar-query-error" class="error-msg">
+          <span role="img" aria-label="Erro">❌</span> Digite pelo menos 2 caracteres com o modelo da peça desejada.
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="field">
+          <label for="radarCategorySelect">Categoria (ativa filtro anti-PC-montado)</label>
+          <select id="radarCategorySelect">
+            <option value="gpu">Placa de Vídeo (GPU)</option>
+            <option value="ram">Memória RAM</option>
+            <option value="cpu">Processador (CPU)</option>
+            <option value="ssd">SSD / Armazenamento</option>
+            <option value="mobo">Placa-Mãe</option>
+            <option value="psu">Fonte</option>
+            <option value="outros">Outro Hardware</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="radarTargetInput">Meta de Preço no PIX (R$)</label>
+          <span id="radar-target-hint" class="hint">Toca o alarme se achar por menos que isso!</span>
+          <input
+            id="radarTargetInput"
+            type="number"
+            min="1"
+            step="1"
+            placeholder="Ex: 1799"
+            aria-describedby="radar-target-hint"
+          >
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="field">
+          <label for="radarMinPriceInput">Preço Mínimo Anti-Acessório (R$)</label>
+          <span id="radar-min-hint" class="hint">Ignora cabos/suportes baratos (automático se vazio)</span>
+          <input id="radarMinPriceInput" type="number" min="1" step="1" placeholder="Automático por categoria" aria-describedby="radar-min-hint">
+        </div>
+
+        <div class="field">
+          <label for="radarExcludeInput">Ignorar palavras extras (separadas por vírgula)</label>
+          <span id="radar-exc-hint" class="hint">PC Gamer e cabos já são ignorados automaticamente</span>
+          <input id="radarExcludeInput" type="text" placeholder="Ex: notebook, so-dimm, white" aria-describedby="radar-exc-hint">
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" data-close-dialog="radarDialog">Cancelar</button>
+        <button id="radarSubmitBtn" type="submit" class="btn btn-accent">📡 Criar Radar e Varrer Lojas</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL 3: GRÁFICO DE HISTÓRICO DE PREÇOS PIX VS CARTÃO -->
+  <dialog id="historyDialog" closedby="any" aria-labelledby="historyDialogTitle" class="dialog-wide">
+    <div class="dialog-header">
+      <h1 id="historyDialogTitle" class="dialog-title">Histórico de Preços</h1>
+      <button type="button" class="icon-close-btn" data-close-dialog="historyDialog" autofocus aria-label="Fechar janela">✕</button>
+    </div>
+
+    <div class="history-summary" id="historySummaryBar"></div>
+    <div class="chart-wrapper" id="historyChartContainer"></div>
+
+    <div class="chart-legend">
+      <span class="legend-item"><span class="legend-dot pix"></span> Preço à vista (PIX)</span>
+      <span class="legend-item"><span class="legend-dot card"></span> Preço Parcelado / Cartão</span>
+      <span class="legend-item"><span class="legend-dot target"></span> Sua Meta PIX</span>
+    </div>
+
+    <div class="history-table-wrap">
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th>Data / Hora</th>
+            <th>Preço PIX</th>
+            <th>Preço Cartão</th>
+            <th>Estoque</th>
+          </tr>
+        </thead>
+        <tbody id="historyTableBody"></tbody>
+      </table>
+    </div>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
